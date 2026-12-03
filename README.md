@@ -60,6 +60,7 @@ python -m jar_dep_check <project-root>
 | `--src <dir>` | import 検索のルート（省略時は project root） |
 | `--format text\|json\|tsv-file\|tsv-jar` | 出力形式（デフォルト: `text`）。`tsv-file`=ヒットファイルごと1行、`tsv-jar`=JARごと1行 |
 | `--max-files N` | JAR あたりのヒットファイル上限。`0`=全件（デフォルト）、正の数で件数制限 |
+| `--jar <path>` | 調査対象 JAR を指定（繰り返し可）。ファイル名のみ（例: `acme.jar`）なら同名をすべて対象。ディレクトリ付きパスはカレントディレクトリ基準 |
 
 ### Example
 
@@ -69,6 +70,9 @@ jar-dep-check ./my-ant-app --src ./my-ant-app/src --format json
 jar-dep-check ./my-ant-app --format tsv-file > by-file.tsv
 jar-dep-check ./my-ant-app --format tsv-jar > by-jar.tsv
 jar-dep-check ./my-ant-app --format tsv-file --max-files 3
+jar-dep-check ./my-ant-app --jar ./my-ant-app/lib/acme.jar --format tsv-jar
+jar-dep-check ./my-ant-app --jar lib/a.jar --jar lib/b.jar
+jar-dep-check ./my-ant-app --jar acme.jar
 ```
 
 TSV 列:

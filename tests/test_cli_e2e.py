@@ -97,3 +97,50 @@ def test_cli_max_files(tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_av
     lines = [ln for ln in capsys.readouterr().out.splitlines() if ln != ""]
     used_rows = [ln for ln in lines[1:] if ln.startswith("acme.jar\tlib/\tused\t")]
     assert len(used_rows) == 1
+
+
+def test_cli_jar_option_filters_to_specified(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_available: None
+) -> None:
+    project = _sample_project(tmp_path)
+    only = project / "lib" / "acme.jar"
+    code = main([str(project), "--format", "json", "--jar", str(only)])
+    assert code == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["summary"]["jars_total"] == 1
+    assert data["summary"]["used"] == 1
+    assert data["summary"]["unused"] == 0
+    assert data["used"][0]["jar"] == "lib/acme.jar"
+
+
+def test_cli_jar_option_missing_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_available: None
+) -> None:
+    project = _sample_project(tmp_path)
+    code = main([str(project), "--jar", str(project / "lib" / "missing.jar")])
+    assert code == 2
+    assert "JAR file not found" in capsys.readouterr().err
+
+
+def test_cli_jar_option_basename_matches_all(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_available: None
+) -> None:
+    project = _sample_project(tmp_path)
+    (project / "vendor").mkdir()
+    _write_jar(project / "vendor" / "acme.jar", ["com/other/X.class"])
+
+    code = main([str(project), "--format", "json", "--jar", "acme.jar"])
+    assert code == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["summary"]["jars_total"] == 2
+    jars = sorted(u["jar"] for u in data["used"] + data["unused"])
+    assert jars == ["lib/acme.jar", "vendor/acme.jar"]
+
+
+def test_cli_jar_option_basename_missing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_available: None
+) -> None:
+    project = _sample_project(tmp_path)
+    code = main([str(project), "--jar", "missing.jar"])
+    assert code == 2
+    assert "no JAR named 'missing.jar'" in capsys.readouterr().err

@@ -58,7 +58,63 @@ def build_parser() -> argparse.ArgumentParser:
             "Use a positive number to sample, e.g. --max-files 5"
         ),
     )
+    parser.add_argument(
+        "--jar",
+        type=Path,
+        action="append",
+        default=None,
+        dest="jars",
+        metavar="PATH",
+        help=(
+            "Analyze only this JAR (repeatable). "
+            "A bare filename (e.g. acme.jar) matches all collected JARs with that name. "
+            "Paths with a directory component resolve from the current working directory."
+        ),
+    )
     return parser
+
+
+def _is_basename_only(path: Path) -> bool:
+    """True when the argument is a single path segment (filename only)."""
+    return not path.is_absolute() and len(path.parts) == 1
+
+
+def _resolve_explicit_jars(paths: list[Path], collected: list[Path]) -> list[Path]:
+    """Resolve user-specified JAR paths/names (preserve order, dedupe).
+
+    Bare filenames match by basename among *collected* (all hits included).
+    Paths with a directory component must exist as files.
+    """
+    jars: list[Path] = []
+    seen: set[Path] = set()
+
+    def _add(path: Path) -> None:
+        if path not in seen:
+            seen.add(path)
+            jars.append(path)
+
+    for raw in paths:
+        if _is_basename_only(raw):
+            name = raw.name
+            if not name.lower().endswith(".jar"):
+                raise ValueError(f"not a .jar file: {raw}")
+            matches = [j for j in collected if j.name.lower() == name.lower()]
+            if not matches:
+                raise FileNotFoundError(
+                    f"no JAR named '{name}' under the project "
+                    f"(after ignore rules)"
+                )
+            for match in matches:
+                _add(match)
+            continue
+
+        path = raw.resolve()
+        if not path.is_file():
+            raise FileNotFoundError(f"JAR file not found: {raw}")
+        if path.suffix.lower() != ".jar":
+            raise ValueError(f"not a .jar file: {raw}")
+        _add(path)
+    return jars
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -86,7 +142,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    jars = collect_jars(project_root, ignore)
+    try:
+        collected = collect_jars(project_root, ignore)
+        if args.jars:
+            jars = _resolve_explicit_jars(args.jars, collected)
+        else:
+            jars = collected
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
     try:
         import_index = collect_imports(src_root, project_root, ignore)
     except RuntimeError as exc:
