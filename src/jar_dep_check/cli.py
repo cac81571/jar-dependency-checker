@@ -40,10 +40,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--format",
-        choices=("text", "json"),
+        choices=("text", "json", "tsv-file", "tsv-jar"),
         default="text",
         dest="fmt",
-        help="Output format (default: text)",
+        help=(
+            "Output format: text, json, tsv-file (one row per hit file), "
+            "tsv-jar (one row per JAR) (default: text)"
+        ),
+    )
+    parser.add_argument(
+        "--max-files",
+        type=int,
+        default=0,
+        metavar="N",
+        help=(
+            "Max hit source files per JAR (default: 0 = all). "
+            "Use a positive number to sample, e.g. --max-files 5"
+        ),
     )
     return parser
 
@@ -62,6 +75,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: source root is not a directory: {src_root}", file=sys.stderr)
         return 2
 
+    if args.max_files < 0:
+        print("error: --max-files must be >= 0", file=sys.stderr)
+        return 2
+
     try:
         ensure_rg_available()
         ignore = IgnoreRules.load(project_root, args.config)
@@ -76,9 +93,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    result = analyze_jars(jars, import_index)
+    example_limit = None if args.max_files == 0 else args.max_files
+    result = analyze_jars(jars, import_index, example_limit=example_limit)
     result.project_root = project_root
-    write_report(result, import_index, fmt=args.fmt, project_root=project_root)
+    write_report(
+        result,
+        import_index,
+        fmt=args.fmt,
+        project_root=project_root,
+    )
     return 0
 
 

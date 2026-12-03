@@ -41,7 +41,7 @@ def analyze_jars(
     jars: list[Path],
     import_index: ImportIndex,
     *,
-    example_limit: int = 5,
+    example_limit: int | None = None,
 ) -> AnalysisResult:
     used: list[JarUsage] = []
     unused: list[JarUsage] = []

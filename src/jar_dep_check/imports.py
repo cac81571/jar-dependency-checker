@@ -37,9 +37,12 @@ class ImportIndex:
         self,
         jar_packages: set[str],
         *,
-        limit: int = 5,
+        limit: int | None = None,
     ) -> tuple[list[str], list[str]]:
-        """Return (matched package names, example file paths) for a JAR."""
+        """Return (matched package names, matching source file paths) for a JAR.
+
+        If limit is set, only that many unique files are returned.
+        """
         matched_packages: set[str] = set()
         example_files: list[str] = []
         seen_files: set[str] = set()
@@ -50,9 +53,12 @@ class ImportIndex:
                 continue
             matched_packages.add(jar_pkg)
             key = str(hit.file)
-            if key not in seen_files and len(example_files) < limit:
-                seen_files.add(key)
-                example_files.append(key)
+            if key in seen_files:
+                continue
+            if limit is not None and len(example_files) >= limit:
+                continue
+            seen_files.add(key)
+            example_files.append(key)
 
         return sorted(matched_packages), example_files
 

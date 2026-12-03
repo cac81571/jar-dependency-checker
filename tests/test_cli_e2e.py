@@ -48,3 +48,52 @@ def test_cli_json_output(tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_
     assert data["summary"]["jars_total"] == 2  # build/ excluded
     assert data["used"][0]["jar"] == "lib/acme.jar"
     assert data["unused"][0]["jar"] == "lib/unused.jar"
+
+
+def _sample_project(tmp_path: Path) -> Path:
+    project = tmp_path / "app"
+    (project / "src").mkdir(parents=True)
+    (project / "lib").mkdir()
+    _write_jar(project / "lib" / "acme.jar", ["com/acme/Client.class"])
+    _write_jar(project / "lib" / "unused.jar", ["org/unused/Tool.class"])
+    (project / "src" / "App.java").write_text(
+        "import com.acme.Client;\npublic class App {}\n",
+        encoding="utf-8",
+    )
+    (project / "src" / "Other.java").write_text(
+        "import com.acme.Client;\npublic class Other {}\n",
+        encoding="utf-8",
+    )
+    return project
+
+
+def test_cli_tsv_file(tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_available: None) -> None:
+    project = _sample_project(tmp_path)
+    code = main([str(project), "--format", "tsv-file"])
+    assert code == 0
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln != ""]
+    assert lines[0] == "jar_file\tjar_dir\tstatus\tmatched_packages\tfiles\terror"
+    used_rows = [ln for ln in lines[1:] if ln.startswith("acme.jar\tlib/\tused\t")]
+    assert len(used_rows) == 2
+    assert any("src/App.java" in ln for ln in used_rows)
+    assert any("src/Other.java" in ln for ln in used_rows)
+    assert any(ln.startswith("unused.jar\tlib/\tunused\t") for ln in lines[1:])
+
+
+def test_cli_tsv_jar(tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_available: None) -> None:
+    project = _sample_project(tmp_path)
+    code = main([str(project), "--format", "tsv-jar"])
+    assert code == 0
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln != ""]
+    used_rows = [ln for ln in lines[1:] if ln.startswith("acme.jar\tlib/\tused\t")]
+    assert len(used_rows) == 1
+    assert "src/App.java" in used_rows[0] and "src/Other.java" in used_rows[0]
+
+
+def test_cli_max_files(tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_available: None) -> None:
+    project = _sample_project(tmp_path)
+    code = main([str(project), "--format", "tsv-file", "--max-files", "1"])
+    assert code == 0
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln != ""]
+    used_rows = [ln for ln in lines[1:] if ln.startswith("acme.jar\tlib/\tused\t")]
+    assert len(used_rows) == 1

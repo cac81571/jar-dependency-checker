@@ -29,14 +29,29 @@ python -m jar_dep_check <project-root>
 |--------|-------------|
 | `--config <path>` | 除外設定ファイル（省略時は `<project-root>/.jar-dep-ignore`） |
 | `--src <dir>` | import 検索のルート（省略時は project root） |
-| `--format text\|json` | 出力形式（デフォルト: `text`） |
+| `--format text\|json\|tsv-file\|tsv-jar` | 出力形式（デフォルト: `text`）。`tsv-file`=ヒットファイルごと1行、`tsv-jar`=JARごと1行 |
+| `--max-files N` | JAR あたりのヒットファイル上限。`0`=全件（デフォルト）、正の数で件数制限 |
 
 ### Example
 
 ```bash
 jar-dep-check ./my-ant-app
 jar-dep-check ./my-ant-app --src ./my-ant-app/src --format json
+jar-dep-check ./my-ant-app --format tsv-file > by-file.tsv
+jar-dep-check ./my-ant-app --format tsv-jar > by-jar.tsv
+jar-dep-check ./my-ant-app --format tsv-file --max-files 3
 ```
+
+TSV 列:
+
+| Column | Example |
+|--------|---------|
+| `jar_file` | `acme-client.jar` |
+| `jar_dir` | `lib/` |
+| `status` | `used` / `unused` / `error` |
+| `matched_packages` | `com.acme,com.acme.util`（カンマ区切り） |
+| `files` | `tsv-file` 時は1パス。`tsv-jar` 時はカンマ区切り |
+| `error` | （エラー時のみ） |
 
 ### Try with the sample project
 
@@ -76,6 +91,22 @@ third-party/huge.jar
 - 同一パッケージを複数 JAR が持つ場合、いずれも USED になり得ます
 - 推移依存が実行時に必要かどうかまでは判定しません
 - `rg` が必須です
+
+## Build Windows exe
+
+[PyInstaller](https://pyinstaller.org/) で単一 exe を作れます（Python 不要で実行可能）。
+
+```bash
+pip install -e ".[build-exe]"
+python scripts/build_exe.py
+# -> dist/jar-dep-check.exe
+```
+
+```bash
+dist\jar-dep-check.exe examples\sample-ant-project --format tsv-jar
+```
+
+**注意:** exe 化しても **`rg` (ripgrep) は別途 PATH に必要** です（検索自体は外部の `rg` を呼びます）。
 
 ## Development
 
