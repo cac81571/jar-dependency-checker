@@ -1,0 +1,9 @@
+# Example exclude file — copy to your Ant project as `.jar-dep-ignore`
+#
+# Syntax is gitignore-compatible (gitwildmatch).
+
+# Optional / unused vendor trees
+# lib/optional/
+
+# Generated or unpacked copies
+# **/generated/

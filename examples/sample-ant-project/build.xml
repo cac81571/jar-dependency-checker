@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="sample-ant-app" default="jar">
+  <property name="src" location="src"/>
+  <property name="lib" location="lib"/>
+  <!-- Stub Ant project for jar-dep-check demos. -->
+</project>
