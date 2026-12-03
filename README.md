@@ -13,7 +13,7 @@ Ant ビルドの Java プロジェクト配下にある JAR を収集し、ア�
 
 ### Virtual environment (`.venv`)
 
-プロジェクト専用の Python 環境です。依存をシステム全体と分け、Cursor / VS Code のデバッグもこの環境を使います。
+プロジェクト専用の Python 環境です。依存をシステム全体と分け、VS Code のデバッグもこの環境を使います。
 
 ```bash
 # 作成（Python 3.11+。デバッグ安定のため 3.12 推奨）
