@@ -11,6 +11,35 @@ Ant ビルドの Java プロジェクト配下にある JAR を収集し、ア�
 
 ## Install
 
+### Virtual environment (`.venv`)
+
+プロジェクト専用の Python 環境です。依存をシステム全体と分け、Cursor / VS Code のデバッグもこの環境を使います。
+
+```bash
+# 作成（Python 3.11+。デバッグ安定のため 3.12 推奨）
+python -m venv .venv
+
+# 有効化
+# Windows (PowerShell):
+.\.venv\Scripts\Activate.ps1
+# Windows (cmd):
+.\.venv\Scripts\activate.bat
+# macOS / Linux:
+source .venv/bin/activate
+
+# このプロジェクトを editable インストール
+pip install -e ".[dev]"
+```
+
+`.venv` は Git 管理対象外です。クローン後は上記で作り直してください。
+
+Cursor / VS Code では [`.vscode/settings.json`](.vscode/settings.json) が  
+`${workspaceFolder}/.venv/Scripts/python.exe` を指すので、ステータスバーのインタープリタが `.venv` になっていることを確認してから F5 デバッグしてください。
+
+**補足:** 実行自体は Python 3.11+ で可ですが、現時点では **Python 3.14 と debugpy の相性が悪い**ことがあります。デバッグ用途では 3.12 の `.venv` を推奨します。
+
+仮想環境を使わない場合:
+
 ```bash
 pip install -e ".[dev]"
 ```
@@ -111,6 +140,9 @@ dist\jar-dep-check.exe examples\sample-ant-project --format tsv-jar
 ## Development
 
 ```bash
+# .venv を有効化したうえで
 pip install -e ".[dev]"
 pytest
 ```
+
+デバッグ構成は [`.vscode/launch.json`](.vscode/launch.json) にあります（サンプルプロジェクト向け）。
