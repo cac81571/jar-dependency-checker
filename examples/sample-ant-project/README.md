@@ -11,4 +11,5 @@ Expected roughly:
 
 ```bash
 jar-dep-check examples/sample-ant-project
+jar-dep-gav examples/sample-ant-project --format tsv
 ```

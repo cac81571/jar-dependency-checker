@@ -8,12 +8,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent / "sample-ant-project"
 
 
-def write_jar(path: Path, entries: list[str]) -> None:
+def write_jar(
+    path: Path,
+    entries: list[str],
+    *,
+    pom_properties: list[tuple[str, str]] | None = None,
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n\n")
         for entry in entries:
             zf.writestr(entry, b"")
+        for prop_path, text in pom_properties or []:
+            zf.writestr(prop_path, text.encode("utf-8"))
 
 
 def main() -> None:
@@ -114,6 +121,7 @@ def main() -> None:
                 "",
                 "```bash",
                 "jar-dep-check examples/sample-ant-project",
+                "jar-dep-gav examples/sample-ant-project --format tsv",
                 "```",
                 "",
             ]
@@ -124,12 +132,24 @@ def main() -> None:
     write_jar(
         ROOT / "lib/acme-client.jar",
         ["com/acme/Client.class", "com/acme/util/Strings.class"],
+        pom_properties=[
+            (
+                "META-INF/maven/com.acme/acme-client/pom.properties",
+                "groupId=com.acme\nartifactId=acme-client\nversion=1.0.0\n",
+            )
+        ],
     )
     write_jar(
         ROOT / "lib/commons-lang3-stub.jar",
         [
             "org/apache/commons/lang3/StringUtils.class",
             "org/apache/commons/lang3/ObjectUtils.class",
+        ],
+        pom_properties=[
+            (
+                "META-INF/maven/org.apache.commons/commons-lang3/pom.properties",
+                "groupId=org.apache.commons\nartifactId=commons-lang3\nversion=3.12.0\n",
+            )
         ],
     )
     write_jar(

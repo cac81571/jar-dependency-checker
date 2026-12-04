@@ -20,6 +20,7 @@ build-exe = ["pyinstaller>=6.0"]
 
 [project.scripts]
 jar-dep-check = "jar_dep_check.cli:main"
+jar-dep-gav = "jar_dep_check.gav_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

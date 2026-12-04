@@ -95,6 +95,27 @@ jar-dep-check examples/sample-ant-project
 
 See [`examples/sample-ant-project/`](examples/sample-ant-project/) for expected USED / UNUSED / excluded JARs.
 
+## GAV command (`jar-dep-gav`)
+
+JAR 内の `META-INF/maven/**/pom.properties` から Maven 座標（GAV）を読み取り、あわせて **JAR ファイル全体の SHA-1**（小文字 hex）を出力します（オフライン）。依存チェックとは別コマンドです。`rg` は不要です。
+
+SHA-1 は Maven Central の checksum 検索（例: `central.sonatype.com/solrsearch/select?q=1:"<sha1>"`）に使えます。
+
+```bash
+jar-dep-gav <project-root>
+jar-dep-gav <project-root> --format tsv
+jar-dep-gav <project-root> --format json --jar acme.jar
+```
+
+| Option | Description |
+|--------|-------------|
+| `--config <path>` | 除外設定（省略時は `<project-root>/.jar-dep-ignore`） |
+| `--format text\|json\|tsv` | 出力形式（デフォルト: `text`） |
+| `--jar <path>` | 対象 JAR 指定（`jar-dep-check` と同じ規則） |
+
+TSV 列: `jar_file`, `jar_dir`, `sha1`, `groupId`, `artifactId`, `version`, `error`  
+（1 JAR に複数の `pom.properties` がある場合は GAV ごと 1 行。`sha1` は同じ値が繰り返されます）
+
 ## Exclude config (`.jar-dep-ignore`)
 
 gitignore と同じ構文（`pathspec` の gitwildmatch）です。
@@ -122,10 +143,11 @@ third-party/huge.jar
 
 - リフレクションや `Class.forName`、`.properties` などは検出しません
 - XML はパーサではなく文字列スキャンです（URL は除外、誤検知・漏れの余地あり）
+- GAV（`jar-dep-gav`）は JAR 埋め込みの `pom.properties` のみ（Maven Central 検索・ファイル名推測なし）
 - 同一クラスを複数 JAR が持つ場合、いずれも USED になり得ます
 - `import pkg.*` はパッケージ内のいずれかのクラスがあれば USED（クラスまでは特定しない）
 - 推移依存が実行時に必要かどうかまでは判定しません
-- `rg` が必須です
+- 依存チェックには `rg` が必須です（`jar-dep-gav` は不要）
 
 ## Build Windows exe
 
