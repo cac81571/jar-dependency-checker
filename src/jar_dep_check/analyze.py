@@ -6,15 +6,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from jar_dep_check.imports import ImportIndex
-from jar_dep_check.packages import extract_packages
+from jar_dep_check.packages import extract_classes
 
 
 @dataclass
 class JarUsage:
     jar: Path
     used: bool
-    packages: set[str] = field(default_factory=set)
-    matched_packages: list[str] = field(default_factory=list)
+    classes: set[str] = field(default_factory=set)
+    matched_classes: list[str] = field(default_factory=list)
     example_files: list[str] = field(default_factory=list)
     error: str | None = None
 
@@ -49,21 +49,21 @@ def analyze_jars(
 
     for jar in jars:
         try:
-            packages = extract_packages(jar)
+            classes = extract_classes(jar)
         except ValueError as exc:
             errors.append(
                 JarUsage(jar=jar, used=False, error=str(exc))
             )
             continue
 
-        matched, examples = import_index.hits_for_jar_packages(
-            packages, limit=example_limit
+        matched, examples = import_index.hits_for_jar_classes(
+            classes, limit=example_limit
         )
         entry = JarUsage(
             jar=jar,
             used=bool(matched),
-            packages=packages,
-            matched_packages=matched,
+            classes=classes,
+            matched_classes=matched,
             example_files=examples,
         )
         if entry.used:

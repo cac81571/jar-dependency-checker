@@ -50,8 +50,8 @@ def _to_dict(
         obj: dict = {
             "jar": _rel(u.jar, project_root),
             "used": u.used,
-            "package_count": len(u.packages),
-            "matched_packages": u.matched_packages,
+            "class_count": len(u.classes),
+            "matched_classes": u.matched_classes,
             "example_files": [
                 _rel(Path(f), project_root) if not _is_rel(f) else f
                 for f in u.example_files
@@ -109,7 +109,7 @@ def _write_tsv(
     """
     writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
     writer.writerow(
-        ["jar_file", "jar_dir", "status", "matched_packages", "files", "error"]
+        ["jar_file", "jar_dir", "status", "matched_classes", "files", "error"]
     )
     for status, entries in (
         ("used", result.used),
@@ -118,20 +118,20 @@ def _write_tsv(
     ):
         for u in entries:
             jar_file, jar_dir = _jar_file_and_dir(u.jar, project_root)
-            packages = ",".join(u.matched_packages)
+            classes = ",".join(u.matched_classes)
             err = u.error or ""
             files = [_file_rel(f, project_root) for f in u.example_files]
             if rows == "jar":
                 writer.writerow(
-                    [jar_file, jar_dir, status, packages, ",".join(files), err]
+                    [jar_file, jar_dir, status, classes, ",".join(files), err]
                 )
                 continue
             if not files:
-                writer.writerow([jar_file, jar_dir, status, packages, "", err])
+                writer.writerow([jar_file, jar_dir, status, classes, "", err])
                 continue
             for file_path in files:
                 writer.writerow(
-                    [jar_file, jar_dir, status, packages, file_path, err]
+                    [jar_file, jar_dir, status, classes, file_path, err]
                 )
 
 
@@ -155,10 +155,10 @@ def _write_text(
         stream.write("=== USED ===\n")
         for u in result.used:
             stream.write(f"  {_rel(u.jar, project_root)}\n")
-            if u.matched_packages:
-                pkgs = ", ".join(u.matched_packages[:8])
-                more = "" if len(u.matched_packages) <= 8 else ", ..."
-                stream.write(f"    packages: {pkgs}{more}\n")
+            if u.matched_classes:
+                classes = ", ".join(u.matched_classes[:8])
+                more = "" if len(u.matched_classes) <= 8 else ", ..."
+                stream.write(f"    classes: {classes}{more}\n")
             if u.example_files:
                 for f in u.example_files:
                     display = _file_rel(f, project_root)

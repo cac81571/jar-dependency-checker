@@ -23,41 +23,42 @@ _RG_XML_FQCN = r"[a-z][\w]*(\.[A-Za-z_][\w]*){2,}"
 
 @dataclass
 class ImportHit:
-    """One package reference in a source or XML file."""
+    """One class/package reference in a source or XML file."""
 
     file: Path
-    imported: str  # e.g. com.foo.Bar or com.foo.*
-    package: str  # e.g. com.foo
+    imported: str  # e.g. com.foo.Bar, com.foo.*, or static member
+    package: str  # e.g. com.foo (best-effort; used for display/helpers)
 
 
 @dataclass
 class ImportIndex:
-    """All package references discovered under a source root."""
+    """All class/package references discovered under a source root."""
 
     hits: list[ImportHit] = field(default_factory=list)
 
     def packages(self) -> set[str]:
         return {h.package for h in self.hits}
 
-    def hits_for_jar_packages(
+    def hits_for_jar_classes(
         self,
-        jar_packages: set[str],
+        jar_classes: set[str],
         *,
         limit: int | None = None,
     ) -> tuple[list[str], list[str]]:
-        """Return (matched package names, matching source file paths) for a JAR.
+        """Return (matched class names / wildcards, matching source file paths).
 
         If limit is set, only that many unique files are returned.
         """
-        matched_packages: set[str] = set()
+        jar_packages = {fqcn.rsplit(".", 1)[0] for fqcn in jar_classes}
+        matched: set[str] = set()
         example_files: list[str] = []
         seen_files: set[str] = set()
 
         for hit in self.hits:
-            jar_pkg = _matching_jar_package(hit.package, jar_packages)
-            if jar_pkg is None:
+            key_match = matching_jar_class(hit.imported, jar_classes, jar_packages)
+            if key_match is None:
                 continue
-            matched_packages.add(jar_pkg)
+            matched.add(key_match)
             key = str(hit.file)
             if key in seen_files:
                 continue
@@ -66,7 +67,7 @@ class ImportIndex:
             seen_files.add(key)
             example_files.append(key)
 
-        return sorted(matched_packages), example_files
+        return sorted(matched), example_files
 
 
 def ensure_rg_available() -> str:
@@ -239,26 +240,46 @@ def _parse_rg_line(line: str, src_root: Path) -> tuple[Path, str] | None:
 def _package_of_import(imported: str) -> str:
     """com.foo.Bar -> com.foo; com.foo.* -> com.foo; static method imports strip one segment."""
     if imported.endswith(".*"):
-        # Wildcard import already names the package
+        # Wildcard import already names the package (or class for static *)
         return imported[:-2]
     if "." not in imported:
         return ""
     return imported.rsplit(".", 1)[0]
 
 
-def _matching_jar_package(import_package: str, jar_packages: set[str]) -> str | None:
+def matching_jar_class(
+    imported: str,
+    jar_classes: set[str],
+    jar_packages: set[str] | None = None,
+) -> str | None:
     """
-    Match import package against JAR packages on segment boundaries.
+    Match an import / FQCN against JAR classes.
 
-    An import of package P matches JAR package J if P == J or P starts with J + '.'.
-    Prefer the longest matching JAR package.
+    - Exact class: com.foo.Bar
+    - Static member: com.foo.Bar.method -> com.foo.Bar
+    - Static class wildcard: com.foo.Bar.* -> com.foo.Bar
+    - Package wildcard: com.foo.* -> com.foo.* (if JAR has any class in that package)
     """
-    best: str | None = None
-    for jar_pkg in jar_packages:
-        if import_package == jar_pkg or import_package.startswith(jar_pkg + "."):
-            if best is None or len(jar_pkg) > len(best):
-                best = jar_pkg
-    return best
+    packages = jar_packages if jar_packages is not None else {
+        fqcn.rsplit(".", 1)[0] for fqcn in jar_classes
+    }
+
+    if imported.endswith(".*"):
+        prefix = imported[:-2]
+        if prefix in jar_classes:
+            return prefix
+        if prefix in packages:
+            return imported
+        return None
+
+    if imported in jar_classes:
+        return imported
+
+    if "." in imported:
+        parent = imported.rsplit(".", 1)[0]
+        if parent in jar_classes:
+            return parent
+    return None
 
 
 def package_matches(import_package: str, jar_package: str) -> bool:

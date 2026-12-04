@@ -72,7 +72,7 @@ def test_cli_tsv_file(tmp_path: Path, capsys: pytest.CaptureFixture[str], rg_ava
     code = main([str(project), "--format", "tsv-file"])
     assert code == 0
     lines = [ln for ln in capsys.readouterr().out.splitlines() if ln != ""]
-    assert lines[0] == "jar_file\tjar_dir\tstatus\tmatched_packages\tfiles\terror"
+    assert lines[0] == "jar_file\tjar_dir\tstatus\tmatched_classes\tfiles\terror"
     used_rows = [ln for ln in lines[1:] if ln.startswith("acme.jar\tlib/\tused\t")]
     assert len(used_rows) == 2
     assert any("src/App.java" in ln for ln in used_rows)

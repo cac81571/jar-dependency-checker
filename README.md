@@ -82,7 +82,7 @@ TSV 列:
 | `jar_file` | `acme-client.jar` |
 | `jar_dir` | `lib/` |
 | `status` | `used` / `unused` / `error` |
-| `matched_packages` | `com.acme,com.acme.util`（カンマ区切り） |
+| `matched_classes` | `com.acme.Client,com.acme.util.*`（カンマ区切り） |
 | `files` | `tsv-file` 時は1パス。`tsv-jar` 時はカンマ区切り |
 | `error` | （エラー時のみ） |
 
@@ -114,15 +114,16 @@ third-party/huge.jar
 ## How it works
 
 1. プロジェクト配下の `*.jar` を再帰収集（除外ルール適用）
-2. 各 JAR 内の `.class` からパッケージ名を抽出
+2. 各 JAR 内の `.class` からトップレベルクラス（FQCN）を抽出
 3. `rg` で `.java` の `import` 行と、`.xml` 内の FQCN 風文字列を収集
-4. パッケージをセグメント境界で突合し、USED / UNUSED を報告
+4. **クラス単位**で突合し、USED / UNUSED を報告（`import pkg.*` のみそのパッケージに属するクラスがあればヒット）
 
 ## Limitations
 
 - リフレクションや `Class.forName`、`.properties` などは検出しません
 - XML はパーサではなく文字列スキャンです（URL は除外、誤検知・漏れの余地あり）
-- 同一パッケージを複数 JAR が持つ場合、いずれも USED になり得ます
+- 同一クラスを複数 JAR が持つ場合、いずれも USED になり得ます
+- `import pkg.*` はパッケージ内のいずれかのクラスがあれば USED（クラスまでは特定しない）
 - 推移依存が実行時に必要かどうかまでは判定しません
 - `rg` が必須です
 
