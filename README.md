@@ -1,6 +1,6 @@
 # jar-dep-check
 
-Ant ビルドの Java プロジェクト配下にある JAR を収集し、アプリの `.java` ソースから **直接 import されているか** を判定する CLI です。Maven 移行時に、依存として追加すべき JAR の洗い出しに使います。
+Ant ビルドの Java プロジェクト配下にある JAR を収集し、アプリの `.java` の **import** および `.xml` 内の **FQCN 風参照**（Spring Batch / Seam の `class="..."` など）から直接使われているかを判定する CLI です。Maven 移行時に、依存として追加すべき JAR の洗い出しに使います。
 
 ソース検索には [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) を使います。
 
@@ -57,7 +57,7 @@ python -m jar_dep_check <project-root>
 | Option | Description |
 |--------|-------------|
 | `--config <path>` | 除外設定ファイル（省略時は `<project-root>/.jar-dep-ignore`） |
-| `--src <dir>` | import 検索のルート（省略時は project root） |
+| `--src <dir>` | `.java` / `.xml` 検索のルート（省略時は project root） |
 | `--format text\|json\|tsv-file\|tsv-jar` | 出力形式（デフォルト: `text`）。`tsv-file`=ヒットファイルごと1行、`tsv-jar`=JARごと1行 |
 | `--max-files N` | JAR あたりのヒットファイル上限。`0`=全件（デフォルト）、正の数で件数制限 |
 | `--jar <path>` | 調査対象 JAR を指定（繰り返し可）。ファイル名のみ（例: `acme.jar`）なら同名をすべて対象。ディレクトリ付きパスはカレントディレクトリ基準 |
@@ -115,12 +115,13 @@ third-party/huge.jar
 
 1. プロジェクト配下の `*.jar` を再帰収集（除外ルール適用）
 2. 各 JAR 内の `.class` からパッケージ名を抽出
-3. `rg` で `.java` の `import` 行を一度に収集
+3. `rg` で `.java` の `import` 行と、`.xml` 内の FQCN 風文字列を収集
 4. パッケージをセグメント境界で突合し、USED / UNUSED を報告
 
 ## Limitations
 
-- リフレクションや `Class.forName`、文字列でのクラス名参照は検出しません（import ベース）
+- リフレクションや `Class.forName`、`.properties` などは検出しません
+- XML はパーサではなく文字列スキャンです（URL は除外、誤検知・漏れの余地あり）
 - 同一パッケージを複数 JAR が持つ場合、いずれも USED になり得ます
 - 推移依存が実行時に必要かどうかまでは判定しません
 - `rg` が必須です

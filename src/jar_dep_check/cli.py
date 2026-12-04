@@ -18,7 +18,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="jar-dep-check",
         description=(
             "Collect JARs under an Ant Java project and report which are "
-            "directly referenced by application source imports (via ripgrep)."
+            "directly referenced by .java imports or .xml FQCN-like names "
+            "(via ripgrep)."
         ),
     )
     parser.add_argument(
@@ -36,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--src",
         type=Path,
         default=None,
-        help="Source root to search for .java imports (default: project root)",
+        help="Source root to search for .java imports and .xml FQCNs (default: project root)",
     )
     parser.add_argument(
         "--format",

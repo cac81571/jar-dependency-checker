@@ -1,4 +1,4 @@
-"""Build an index of Java import statements via ripgrep."""
+"""Build an index of Java imports and XML FQCN-like references via ripgrep."""
 
 from __future__ import annotations
 
@@ -14,10 +14,16 @@ _IMPORT_RE = re.compile(
     r"^\s*import\s+(?:static\s+)?(?P<name>[a-zA-Z_][\w.]*(?:\.\*)?)\s*;"
 )
 
+# FQCN-like: lowercase first segment, at least 3 dotted segments total.
+_FQCN_RE = re.compile(r"\b(?P<name>[a-z][\w]*(?:\.[A-Za-z_][\w]*){2,})\b")
+
+# rg pattern (no \b — ripgrep default regex; word edges checked in Python)
+_RG_XML_FQCN = r"[a-z][\w]*(\.[A-Za-z_][\w]*){2,}"
+
 
 @dataclass
 class ImportHit:
-    """One import occurrence in a source file."""
+    """One package reference in a source or XML file."""
 
     file: Path
     imported: str  # e.g. com.foo.Bar or com.foo.*
@@ -26,7 +32,7 @@ class ImportHit:
 
 @dataclass
 class ImportIndex:
-    """All imports discovered under a source root."""
+    """All package references discovered under a source root."""
 
     hits: list[ImportHit] = field(default_factory=list)
 
@@ -77,24 +83,20 @@ def collect_imports(
     project_root: Path,
     ignore: IgnoreRules,
 ) -> ImportIndex:
-    """Run rg once to collect import lines under src_root."""
+    """Collect .java imports and .xml FQCN-like references under src_root."""
     rg = ensure_rg_available()
     src = src_root.resolve()
     root = project_root.resolve()
 
-    cmd = [
-        rg,
-        "--no-heading",
-        "-N",
-        "--line-number",
-        "-g",
-        "*.java",
-        "-e",
-        r"^\s*import\s+",
-        str(src),
-    ]
+    index = ImportIndex()
+    _collect_java_imports(index, rg, src, root, ignore)
+    _collect_xml_fqcns(index, rg, src, root, ignore)
+    return index
+
+
+def _run_rg(rg: str, args: list[str]) -> str:
     result = subprocess.run(
-        cmd,
+        [rg, *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -105,18 +107,42 @@ def collect_imports(
     if result.returncode not in (0, 1):
         err = (result.stderr or "").strip() or f"exit code {result.returncode}"
         raise RuntimeError(f"ripgrep failed: {err}")
+    return result.stdout
 
-    index = ImportIndex()
-    for line in result.stdout.splitlines():
+
+def _rel_path(file_path: Path, root: Path) -> str:
+    try:
+        return file_path.resolve().relative_to(root).as_posix()
+    except ValueError:
+        return file_path.as_posix()
+
+
+def _collect_java_imports(
+    index: ImportIndex,
+    rg: str,
+    src: Path,
+    root: Path,
+    ignore: IgnoreRules,
+) -> None:
+    stdout = _run_rg(
+        rg,
+        [
+            "--no-heading",
+            "-N",
+            "--line-number",
+            "-g",
+            "*.java",
+            "-e",
+            r"^\s*import\s+",
+            str(src),
+        ],
+    )
+    for line in stdout.splitlines():
         parsed = _parse_rg_line(line, src)
         if parsed is None:
             continue
         file_path, import_stmt = parsed
-        try:
-            rel = file_path.resolve().relative_to(root).as_posix()
-        except ValueError:
-            rel = file_path.as_posix()
-        if ignore.is_ignored(rel):
+        if ignore.is_ignored(_rel_path(file_path, root)):
             continue
         match = _IMPORT_RE.match(import_stmt)
         if not match:
@@ -128,7 +154,73 @@ def collect_imports(
         index.hits.append(
             ImportHit(file=file_path, imported=imported, package=package)
         )
-    return index
+
+
+def _collect_xml_fqcns(
+    index: ImportIndex,
+    rg: str,
+    src: Path,
+    root: Path,
+    ignore: IgnoreRules,
+) -> None:
+    stdout = _run_rg(
+        rg,
+        [
+            "--no-heading",
+            "-N",
+            "--line-number",
+            "-g",
+            "*.xml",
+            "-e",
+            _RG_XML_FQCN,
+            str(src),
+        ],
+    )
+    for line in stdout.splitlines():
+        parsed = _parse_rg_line(line, src)
+        if parsed is None:
+            continue
+        file_path, content = parsed
+        if ignore.is_ignored(_rel_path(file_path, root)):
+            continue
+        for fqcn in extract_xml_fqcns(content):
+            package = _package_of_import(fqcn)
+            if not package:
+                continue
+            index.hits.append(
+                ImportHit(file=file_path, imported=fqcn, package=package)
+            )
+
+
+def extract_xml_fqcns(content: str) -> list[str]:
+    """Extract FQCN-like names from an XML line, skipping URL/URI noise."""
+    found: list[str] = []
+    for match in _FQCN_RE.finditer(content):
+        name = match.group("name")
+        if "/" in name:
+            continue
+        start = match.start("name")
+        before = content[:start]
+        # Skip http://host... and path/.../com.foo.Bar
+        if before.endswith("://") or before.endswith("/"):
+            continue
+        if _looks_like_uri_host(name):
+            continue
+        found.append(name)
+    return found
+
+
+def _looks_like_uri_host(name: str) -> bool:
+    """Reject hosts / schema paths that lack a Class-like final segment."""
+    parts = name.split(".")
+    if not parts:
+        return True
+    last = parts[-1]
+    # Real FQCNs end with a type name (typically UpperCamelCase)
+    if last[:1].isupper():
+        return False
+    # All-lowercase dotted names are often URI hosts / schema paths
+    return all(p[:1].islower() for p in parts if p)
 
 
 def _parse_rg_line(line: str, src_root: Path) -> tuple[Path, str] | None:

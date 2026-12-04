@@ -81,6 +81,23 @@ def main() -> None:
         encoding="utf-8",
     )
 
+    (ROOT / "src/WEB-INF").mkdir(parents=True, exist_ok=True)
+    (ROOT / "src/WEB-INF/components.xml").write_text(
+        "\n".join(
+            [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                "<components",
+                '    xmlns="http://jboss.org/schema/seam/components"',
+                '    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
+                "  <!-- XML-only reference (no Java import) for demo. -->",
+                '  <component class="org.jboss.seam.bpm.Jbpm"/>',
+                "</components>",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
     (ROOT / "README.md").write_text(
         "\n".join(
             [
@@ -91,6 +108,7 @@ def main() -> None:
                 "Expected roughly:",
                 "",
                 "- **USED**: `lib/acme-client.jar`, `lib/commons-lang3-stub.jar`",
+                "  (Java imports), `lib/seam-stub.jar` (XML FQCN in `src/WEB-INF/components.xml`)",
                 "- **UNUSED**: `lib/unused-logging.jar`",
                 "- **Excluded**: `lib/optional/` (via `.jar-dep-ignore`), `build/` (default)",
                 "",
@@ -117,6 +135,10 @@ def main() -> None:
     write_jar(
         ROOT / "lib/unused-logging.jar",
         ["com/example/logging/Logger.class"],
+    )
+    write_jar(
+        ROOT / "lib/seam-stub.jar",
+        ["org/jboss/seam/bpm/Jbpm.class"],
     )
     write_jar(
         ROOT / "lib/optional/legacy-ui.jar",
